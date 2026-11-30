@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>안심태깅 - 시연용 열차 제어 패널</title>
+<style>
+  body { font-family: 'Malgun Gothic', sans-serif; background: #f2f4f6; margin: 0; padding: 16px; color: #191f28; }
+  .wrap { max-width: 440px; margin: 0 auto; }
+  .header { background: #191f28; color: #fff; padding: 14px 18px; border-radius: 12px; font-weight: bold; margin-bottom: 12px; display: flex; justify-content: space-between; }
+  .badge { background: #00A5DE; padding: 2px 8px; border-radius: 8px; font-size: 12px; }
+  .monitor { background: #1e242b; color: #fff; padding: 16px; border-radius: 14px; margin-bottom: 12px; }
+  .lcd { background: #0b2e13; border: 2px solid #2b8a3e; color: #69db7c; padding: 12px; border-radius: 8px; font-weight: bold; margin-bottom: 10px; }
+  .hw { display: flex; gap: 8px; font-size: 13px; }
+  .hw div { flex: 1; background: #2b333d; padding: 8px 10px; border-radius: 8px; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #555; display: inline-block; }
+  .yellow { background: #fcc419; box-shadow: 0 0 8px #fcc419; }
+  .green { background: #40c057; box-shadow: 0 0 8px #40c057; }
+  .card { background: #fff; padding: 16px; border-radius: 14px; margin-bottom: 12px; }
+  .title { font-weight: bold; font-size: 14px; margin-bottom: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button { padding: 14px 8px; border-radius: 10px; border: 2px solid #e5e8eb; background: #f9fafb; font-size: 15px; font-weight: bold; cursor: pointer; }
+  button.on { border-color: #00A5DE; background: #e8f7fd; color: #0077a3; }
+  .btn-arr { background: #3182f6; color: #fff; border: none; }
+  .btn-dep { background: #f59f00; color: #fff; border: none; }
+  .btn-rst { width: 100%; background: #fff5f5; color: #e03131; border: 1px solid #ffc9c9; }
+  .log { font-size: 12px; color: #6b7684; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header"><span>안심태깅 시연 제어기</span><span class="badge">발표자 전용</span></div>
+  <div class="monitor">
+    <div id="lcd" class="lcd">대기 중... (역을 선택하세요)</div>
+    <div class="hw">
+      <div><span id="bulb" class="dot"></span><span id="ledTxt">LED: 꺼짐</span></div>
+      <div id="vibTxt">진동: 대기</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="title">1. 시뮬레이션 역 선택</div>
+    <div class="grid3">
+      <button onclick="sel('혜화', this)">혜화</button>
+      <button onclick="sel('동대문', this)">동대문</button>
+      <button onclick="sel('동역사', this)">동역사</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="title">2. 열차 상태 실행</div>
+    <div class="grid2">
+      <button class="btn-arr" onclick="run('arrive')">역 도착</button>
+      <button class="btn-dep" onclick="run('depart')">역 출발</button>
+    </div>
+    <div id="log" class="log">역을 먼저 선택한 뒤 도착 또는 출발을 누르세요.</div>
+  </div>
+  <div class="card">
+    <div class="title">3. 하차 감지 및 초기화</div>
+    <button class="btn-rst" onclick="rst()">승객 하차 완료 (전체 초기화)</button>
+  </div>
+</div>
+<script>
+  var st = '';
+  function sel(name, el) {
+    st = name;
+    var btns = document.querySelectorAll('.grid3 button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('on');
+    el.classList.add('on');
+    document.getElementById('log').innerText = '선택됨: [' + name + ']';
+  }
+  function run(act) {
+    if (!st) { alert('먼저 역(혜화, 동대문, 동역사)을 선택하세요!'); return; }
+    var lcd = document.getElementById('lcd'), bulb = document.getElementById('bulb'),
+        led = document.getElementById('ledTxt'), vib = document.getElementById('vibTxt'), log = document.getElementById('log');
+    if (act === 'arrive') {
+      lcd.innerText = '이번역은 ' + st + '입니다.';
+      log.innerText = '[도착] 전광판 출력 완료';
+    } else {
+      lcd.innerText = st + '역 출발 (운행 중)';
+      bulb.className = 'dot';
+      if (st === '혜화') {
+        bulb.classList.add('yellow'); led.innerText = 'LED: 노란불 ON'; vib.innerText = '진동: 대기';
+        log.innerText = '[혜화 출발] 노란불 점등';
+      } else if (st === '동대문') {
+        bulb.classList.add('green'); led.innerText = 'LED: 초록불 ON'; vib.innerText = '진동: 가속 작동!';
+        log.innerText = '[동대문 출발] 초록불 + 15초 가속 진동 시작';
+      } else {
+        led.innerText = 'LED: 꺼짐'; vib.innerText = '진동: 대기';
+        log.innerText = '[동역사 출발] 목적지 출발';
+      }
+    }
+    var x = new XMLHttpRequest(); x.open('GET', '/sim?station=' + encodeURIComponent(st) + '&action=' + act, true); x.send();
+  }
+  function rst() {
+    st = '';
+    var btns = document.querySelectorAll('.grid3 button');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.remove('on');
+    document.getElementById('lcd').innerText = '대기 중... (승객 하차 완료)';
+    document.getElementById('bulb').className = 'dot';
+    document.getElementById('ledTxt').innerText = 'LED: 꺼짐';
+    document.getElementById('vibTxt').innerText = '진동: 대기';
+    document.getElementById('log').innerText = '전체 초기화 완료';
+    var x = new XMLHttpRequest(); x.open('GET', '/cancel', true); x.send();
+  }
+</script>
+</body>
+</html>
